@@ -48,3 +48,9 @@ def filter_underused_jobs(df: pd.DataFrame) -> pd.DataFrame:
 
     result = result.assign(usage_ratio=result["used_bytes"] / result["requested_bytes"])
     return result.sort_values("usage_ratio", ascending=True).reset_index(drop=True)
+
+
+def remove_duplicates(df: pd.DataFrame) -> pd.DataFrame:
+    return df.drop_duplicates(
+        subset=["user", "job_name", "requested_bytes", "cpus_req"], keep="last"
+    )

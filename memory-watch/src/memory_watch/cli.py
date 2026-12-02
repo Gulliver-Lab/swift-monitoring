@@ -6,7 +6,11 @@ from typing import Sequence
 
 from memory_watch.db import load_jobs_for_period
 from memory_watch.formatting import format_jobs_table
-from memory_watch.memory import enrich_with_memory_columns, filter_underused_jobs
+from memory_watch.memory import (
+    enrich_with_memory_columns,
+    filter_underused_jobs,
+    remove_duplicates,
+)
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -43,4 +47,5 @@ def main(argv: Sequence[str] | None = None) -> None:
     print(f"found {len(jobs)} jobs")
     jobs = enrich_with_memory_columns(jobs)
     jobs = filter_underused_jobs(jobs)
+    jobs = remove_duplicates(jobs)
     print(format_jobs_table(jobs).to_string(index=False))
