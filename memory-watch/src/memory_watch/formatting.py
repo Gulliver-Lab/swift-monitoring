@@ -41,7 +41,7 @@ def _to_datetime(series: pd.Series) -> pd.Series:
     return pd.to_datetime(series, errors="coerce")
 
 
-def format_jobs_table(df: pd.DataFrame) -> pd.DataFrame:
+def format_jobs_table(df: pd.DataFrame) -> str:
     if df.empty:
         return df
 
@@ -68,4 +68,4 @@ def format_jobs_table(df: pd.DataFrame) -> pd.DataFrame:
         "N_CPU",
         "N_similar_jobs",
     ]
-    return output[columns]
+    return output[columns].to_string(index=False)

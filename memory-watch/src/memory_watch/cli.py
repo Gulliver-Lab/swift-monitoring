@@ -48,4 +48,4 @@ def main(argv: Sequence[str] | None = None) -> None:
     jobs = enrich_with_memory_columns(jobs)
     jobs = filter_underused_jobs(jobs)
     jobs = remove_duplicates(jobs)
-    print(format_jobs_table(jobs).to_string(index=False))
+    print(format_jobs_table(jobs))
