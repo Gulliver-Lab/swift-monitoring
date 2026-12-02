@@ -51,6 +51,12 @@ def filter_underused_jobs(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def remove_duplicates(df: pd.DataFrame) -> pd.DataFrame:
-    return df.drop_duplicates(
-        subset=["user", "job_name", "requested_bytes", "cpus_req"], keep="last"
+    columns_for_uniqueness = ["user", "job_name", "requested_bytes", "cpus_req"]
+    return df.drop_duplicates(subset=columns_for_uniqueness).merge(
+        df.groupby(columns_for_uniqueness, dropna=False)
+        .size()
+        .rename("count")
+        .reset_index(),
+        on=columns_for_uniqueness,
+        how="left",
     )
