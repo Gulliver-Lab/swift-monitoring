@@ -53,6 +53,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     jobs = filter_underused_jobs(jobs)
     jobs = remove_duplicates(jobs)
 
+    if jobs.empty:
+        return
+
     formatted_result = format_jobs_table(jobs)
     if args.slack_url:
         send_notification_to_slack(formatted_result)
