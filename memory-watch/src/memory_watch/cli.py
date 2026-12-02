@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import argparse
-from datetime import datetime, time
+from datetime import datetime, time, timedelta
 from typing import Sequence
 
 from memory_watch.db import load_jobs_for_period
@@ -13,8 +13,20 @@ def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         description="Find Slurm jobs that used much less memory than requested"
     )
-    parser.add_argument("--start", required=True, help="Start date in YYYY-MM-DD")
-    parser.add_argument("--end", required=True, help="End date in YYYY-MM-DD")
+
+    yesterday = datetime.today().date() - timedelta(days=1)
+    parser.add_argument(
+        "--start",
+        required=False,
+        help="Start date in YYYY-MM-DD - Default is yesterday",
+        default=yesterday.strftime("%Y-%m-%d"),
+    )
+    parser.add_argument(
+        "--end",
+        required=False,
+        help="End date in YYYY-MM-DD - Default is yesterday",
+        default=yesterday.strftime("%Y-%m-%d"),
+    )
     return parser
 
 
