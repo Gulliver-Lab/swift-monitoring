@@ -41,9 +41,9 @@ def _to_datetime(series: pd.Series) -> pd.Series:
     return pd.to_datetime(series, errors="coerce")
 
 
-def format_jobs_table(df: pd.DataFrame) -> pd.DataFrame:
+def format_jobs_table(df: pd.DataFrame) -> str:
     if df.empty:
-        return df
+        return ""
 
     output = df.sort_values(by="over_provision").reset_index(drop=True)
 
@@ -51,21 +51,21 @@ def format_jobs_table(df: pd.DataFrame) -> pd.DataFrame:
         columns={
             "requested_bytes": "requested_memory",
             "used_bytes": "used_memory",
+            "cpus_req": "N_CPU",
+            "count": "N_similar_jobs",
         }
     )
     output["requested_memory"] = output["requested_memory"].map(format_bytes)
     output["used_memory"] = output["used_memory"].map(format_bytes)
     output["duration"] = output["duration"].map(format_duration)
 
-    # output.drop_duplicates(subset=["user", "job_name"], inplace=True)
-
     columns = [
         "user",
         "duration",
-        "id_job",
         "job_name",
         "requested_memory",
         "used_memory",
-        "cpus_req",
+        "N_CPU",
+        "N_similar_jobs",
     ]
-    return output[columns]
+    return output[columns].to_string(index=False)
