@@ -11,6 +11,7 @@ from memory_watch.memory import (
     filter_underused_jobs,
     remove_duplicates,
 )
+from memory_watch.notification import send_notification_to_slack
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -31,6 +32,9 @@ def build_parser() -> argparse.ArgumentParser:
         help="End date in YYYY-MM-DD - Default is yesterday",
         default=yesterday.strftime("%Y-%m-%d"),
     )
+    parser.add_argument(
+        "--slack-url", help="Slack Webhook URL to use as endpoint", default=None
+    )
     return parser
 
 
@@ -48,4 +52,9 @@ def main(argv: Sequence[str] | None = None) -> None:
     jobs = enrich_with_memory_columns(jobs)
     jobs = filter_underused_jobs(jobs)
     jobs = remove_duplicates(jobs)
-    print(format_jobs_table(jobs))
+
+    formatted_result = format_jobs_table(jobs)
+    if args.slack_url:
+        send_notification_to_slack(formatted_result)
+    else:
+        print(formatted_result)

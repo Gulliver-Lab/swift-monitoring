@@ -43,7 +43,7 @@ def _to_datetime(series: pd.Series) -> pd.Series:
 
 def format_jobs_table(df: pd.DataFrame) -> str:
     if df.empty:
-        return df
+        return ""
 
     output = df.sort_values(by="over_provision").reset_index(drop=True)
 
