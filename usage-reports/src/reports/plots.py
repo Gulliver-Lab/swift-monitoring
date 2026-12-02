@@ -21,7 +21,7 @@ GRID_COLOR = "#E5E7EB"
 
 mpl.rcParams.update(
     {
-        "font.family": "monospace",
+        "font.family": "DejaVu Sans",
         "text.color": TEXT_PRI,
         "axes.facecolor": PANEL,
         "axes.edgecolor": BORDER,
@@ -41,6 +41,51 @@ def pct(v: float) -> str:
     return f"{v * 100:.1f}%"
 
 
+def add_card(
+    fig,
+    left: float,
+    bottom: float,
+    width: float,
+    height: float,
+    label: str,
+    value: str,
+    color: str,
+):
+    """Add a compact KPI card in figure coordinates."""
+    ax = fig.add_axes([left, bottom, width, height])
+    ax.set_facecolor(PANEL)
+    ax.axis("off")
+    for spine in ax.spines.values():
+        spine.set_visible(True)
+        spine.set_edgecolor(BORDER)
+        spine.set_linewidth(0.8)
+    ax.add_patch(
+        mpl.patches.Rectangle(
+            (0, 0), 0.018, 1, transform=ax.transAxes, color=color, clip_on=False
+        )
+    )
+    ax.text(
+        0.08,
+        0.68,
+        value,
+        transform=ax.transAxes,
+        fontsize=15,
+        fontweight="bold",
+        color=TEXT_PRI,
+        va="center",
+    )
+    ax.text(
+        0.08,
+        0.25,
+        label.upper(),
+        transform=ax.transAxes,
+        fontsize=7.5,
+        fontweight="bold",
+        color=TEXT_SEC,
+        va="center",
+    )
+
+
 def draw_hbar(ax, names, values, total_val, color: str, title: str):
     """Horizontal bar chart."""
     n = len(names)
@@ -55,53 +100,53 @@ def draw_hbar(ax, names, values, total_val, color: str, title: str):
         y, pct_vals, height=0.52, color=color, alpha=0.80, linewidth=0, zorder=2
     )
 
-    # total reference line
+    # total reference line; keep the label above the plot so it cannot cover bars.
     total_pct = total_val * 100
     ax.axvline(
         total_pct, color=ACCENT_WARN, lw=2.0, linestyle="--", alpha=0.95, zorder=5
     )
-    label_x = total_pct - 1.2 if total_pct > 80 else total_pct + 1.2
-    label_ha = "right" if total_pct > 80 else "left"
     ax.text(
-        label_x,
-        0.96,
-        f"Total avg\n{pct(total_val)}",
+        total_pct,
+        1.02,
+        f"Overall {pct(total_val)}",
         transform=ax.get_xaxis_transform(),
-        va="top",
-        ha=label_ha,
-        fontsize=10,
+        va="bottom",
+        ha="center",
+        fontsize=8,
         fontweight="bold",
         color=ACCENT_WARN,
         bbox={
-            "boxstyle": "round,pad=0.28",
+            "boxstyle": "round,pad=0.22",
             "facecolor": PANEL,
             "edgecolor": ACCENT_WARN,
-            "linewidth": 0.9,
-            "alpha": 0.94,
+            "linewidth": 0.8,
         },
+        clip_on=False,
         zorder=6,
     )
 
     # value labels
     for bar, val in zip(bars, values):
         ax.text(
-            bar.get_width() + 0.9,
+            min(bar.get_width() + 0.9, 108),
             bar.get_y() + bar.get_height() / 2,
             pct(val),
             va="center",
-            ha="left",
-            fontsize=8.5,
+            ha="left" if bar.get_width() < 104 else "right",
+            fontsize=8,
             color=TEXT_PRI,
             fontweight="bold",
         )
 
     ax.set_yticks(y)
     ax.set_yticklabels(names, fontsize=9)
-    ax.set_xlabel("Average load", fontsize=8, labelpad=5)
+    # The shared legend occupies the space below these panels; percentage ticks
+    # already make the x-axis meaning clear.
+    ax.set_xlabel("")
     ax.set_xlim(0, 112)
     ax.xaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda x, _: f"{x:.0f}%"))
     ax.set_title(
-        title, fontsize=10, fontweight="bold", pad=8, loc="left", color=TEXT_PRI
+        title, fontsize=10, fontweight="bold", pad=18, loc="left", color=TEXT_PRI
     )
     ax.grid(axis="x", visible=True, zorder=1)
     ax.tick_params(axis="both", length=0)
@@ -135,11 +180,9 @@ def draw_partition_bar_ts(
     # ── Weekend shading (behind bars) ─────────────────────────────────────────
     for i, d in enumerate(xdates):
         if d.weekday() >= 5:
-            ax.axvspan(i - 0.5, i + 0.5, color=WEEKEND_BG, zorder=0, linewidth=0)
-            for xv in [i - 0.5, i + 0.5]:
-                ax.axvline(
-                    xv, color=WEEKEND_LN, lw=0.9, linestyle="-", zorder=1, alpha=0.8
-                )
+            ax.axvspan(
+                i - 0.5, i + 0.5, color=WEEKEND_BG, alpha=0.55, zorder=0, linewidth=0
+            )
 
     ax.grid(axis="y", visible=True, zorder=2)
 
@@ -184,22 +227,34 @@ def draw_partition_bar_ts(
         (mem, ACCENT_MEM),
         (gpu, ACCENT_GPU),
     ):
-        ax.axhline(values.mean() * 100, color=color, lw=1.7, linestyle="--", zorder=4)
+        ax.axhline(
+            values.mean() * 100,
+            color=color,
+            lw=1.2,
+            linestyle="--",
+            alpha=0.9,
+            zorder=4,
+        )
 
     # ── Axes formatting ────────────────────────────────────────────────────────
     ax.set_xlim(-0.7, len(x) - 0.3)
     ax.set_ylim(0, 108)
-    ax.set_xticks(x)
+    tick_step = max(1, int(np.ceil(len(xdates) / 12)))
+    tick_positions = x[::tick_step]
+    ax.set_xticks(tick_positions)
     ax.set_xticklabels(
-        [d.strftime("%b %d") for d in xdates], rotation=35, ha="right", fontsize=7.5
+        [xdates[i].strftime("%b %d") for i in tick_positions],
+        rotation=30,
+        ha="right",
+        fontsize=7.5,
     )
     ax.yaxis.set_major_formatter(mpl.ticker.FuncFormatter(lambda v, _: f"{v:.0f}%"))
-    ax.set_ylabel("Load (%)", fontsize=8, labelpad=5)
+    ax.set_ylabel("Utilization", fontsize=8, labelpad=5)
     ax.set_title(
         f"{partition} — daily load",
         fontsize=10,
         fontweight="bold",
-        pad=8,
+        pad=10,
         loc="left",
         color=TEXT_PRI,
     )
@@ -207,26 +262,7 @@ def draw_partition_bar_ts(
     for spine in ax.spines.values():
         spine.set_edgecolor(BORDER)
 
-    if not show_legend:
-        return
-
-    we_patch = mpatches.Patch(
-        facecolor=WEEKEND_BG, edgecolor=WEEKEND_LN, label="Weekend"
-    )
-    ax.legend(
-        fontsize=8,
-        framealpha=0.85,
-        facecolor=PANEL,
-        edgecolor=BORDER,
-        loc="upper left",
-        handles=[
-            mpatches.Patch(color=ACCENT_CPU, label="CPU"),
-            mpatches.Patch(color=ACCENT_MEM, label="RAM"),
-            mpatches.Patch(color=ACCENT_GPU, label="GPU"),
-            mpl.lines.Line2D([], [], color=TEXT_SEC, linestyle="--", label="Time avg"),
-            we_patch,
-        ],
-    )
+    # The common legend is placed once below the KPI/findings area.
 
 
 def build_report(
@@ -236,7 +272,6 @@ def build_report(
     ts_df: pd.DataFrame,
     output_path: str,
 ):
-
     title = "Cluster Usage Report"
 
     start_date = ts_df["date"].min()
@@ -303,6 +338,11 @@ def build_report(
     sep.set_facecolor(ACCENT_CPU)
     sep.axis("off")
 
+    # Rank resources by utilization so the busiest areas stand out immediately.
+    cpu_parts = cpu_parts.sort_values("load", ascending=False)
+    mem_parts = (
+        mem_parts.set_index("partition").reindex(cpu_parts["partition"]).reset_index()
+    )
     partitions = cpu_parts["partition"].tolist()
     ts_dates = sorted(pd.to_datetime(ts_df["date"]).unique())
 
@@ -313,11 +353,32 @@ def build_report(
         figure=fig,
         left=0.04,
         right=0.98,
-        top=0.875,
+        top=0.735,
         bottom=0.06,
-        hspace=0.58,
-        height_ratios=[1, *([0.72] * len(partitions))],
+        hspace=0.52,
+        height_ratios=[0.95, *([0.72] * len(partitions))],
     )
+
+    # KPI cards make the report useful at a glance.
+    card_bottom = 0.815
+    card_width = 0.285
+    for i, (label, value, color) in enumerate(
+        (
+            ("CPU average", pct(cpu_total), ACCENT_CPU),
+            ("RAM average", pct(mem_total), ACCENT_MEM),
+            ("GPU average", pct(gpu_total), ACCENT_GPU),
+        )
+    ):
+        add_card(
+            fig,
+            0.04 + i * (card_width + 0.022),
+            card_bottom,
+            card_width,
+            0.065,
+            label,
+            value,
+            color,
+        )
 
     # Top row split evenly: CPU | RAM | GPU
     top_gs = gridspec.GridSpecFromSubplotSpec(1, 3, subplot_spec=outer[0], wspace=0.11)
@@ -326,10 +387,7 @@ def build_report(
     cpu_bar_ax = fig.add_subplot(top_gs[0])
     mem_bar_ax = fig.add_subplot(top_gs[1])
     gpu_bar_ax = fig.add_subplot(top_gs[2])
-    ts_axes = [
-        fig.add_subplot(outer[i + 1])
-        for i, _partition in enumerate(partitions)
-    ]
+    ts_axes = [fig.add_subplot(outer[i + 1]) for i, _partition in enumerate(partitions)]
 
     draw_hbar(
         cpu_bar_ax,
@@ -356,6 +414,28 @@ def build_report(
         gpu_total,
         ACCENT_GPU,
         "GPU — per device type",
+    )
+
+    # Place the common legend in the gap between summary and daily charts.
+    top_pos = outer[0].get_position(fig)
+    daily_pos = outer[1].get_position(fig)
+    fig.legend(
+        handles=[
+            mpatches.Patch(color=ACCENT_CPU, label="CPU"),
+            mpatches.Patch(color=ACCENT_MEM, label="RAM"),
+            mpatches.Patch(color=ACCENT_GPU, label="GPU"),
+            mpl.lines.Line2D(
+                [], [], color=TEXT_SEC, linestyle="--", label="Daily average"
+            ),
+            mpatches.Patch(
+                facecolor=WEEKEND_BG, edgecolor="none", alpha=0.55, label="Weekend"
+            ),
+        ],
+        loc="center",
+        bbox_to_anchor=(0.5, (top_pos.y0 + daily_pos.y1) / 2),
+        ncol=5,
+        fontsize=7.5,
+        frameon=False,
     )
 
     for i, (partition, ts_ax) in enumerate(zip(partitions, ts_axes)):
@@ -393,16 +473,25 @@ def build_report(
             )
         )
 
-    ## ── Footer ────────────────────────────────────────────────────────────────
-    # fig.text(
-    #    0.5,
-    #    0.012,
-    #    f"Generated from Slurm accounting data  \u00b7  {period}",
-    #    ha="center",
-    #    fontsize=7.5,
-    #    color=TEXT_SEC,
-    #    alpha=0.55,
-    # )
+    # ── Footer ────────────────────────────────────────────────────────────────
+    fig.text(
+        0.04,
+        0.018,
+        "Average utilization = allocated resource-time / available capacity-time.",
+        ha="left",
+        fontsize=7,
+        color=TEXT_SEC,
+        alpha=0.8,
+    )
+    fig.text(
+        0.98,
+        0.018,
+        f"Slurm accounting data  ·  {period}",
+        ha="right",
+        fontsize=7,
+        color=TEXT_SEC,
+        alpha=0.8,
+    )
 
     plt.savefig(output_path, bbox_inches="tight", dpi=180)
     plt.close(fig)
