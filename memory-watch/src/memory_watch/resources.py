@@ -79,7 +79,9 @@ def enrich_with_resources_columns(df: pd.DataFrame) -> pd.DataFrame:
     result["used_bytes_per_step"] = result["tres_usage_in_max"].map(_parse_memory_cell)
 
     # CPU
-    result["cpu_time_used_per_step"] = result["tres_usage_in_ave"].map(_parse_cpu_cell)
+    result["cpu_time_used_per_step"] = (
+        result["tres_usage_in_ave"].map(_parse_cpu_cell) * result["task_cnt"]
+    )
 
     # GPU
     result["gpu_util"] = result["tres_usage_in_ave"].map(_parse_gpu_cell)
