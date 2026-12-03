@@ -59,6 +59,17 @@ def _parse_cpu_cell(value: object) -> float | None:
     return None
 
 
+def _parse_gpu_cell(value: object) -> float | None:
+    if value is None or value is pd.NA:
+        return None
+
+    text = str(value)
+    value = _get_value("1003", text)
+    if value:
+        return int(value)
+    return None
+
+
 def enrich_with_resources_columns(df: pd.DataFrame) -> pd.DataFrame:
     result = df.copy()
 
@@ -68,6 +79,9 @@ def enrich_with_resources_columns(df: pd.DataFrame) -> pd.DataFrame:
 
     # CPU
     result["cpu_time_used_per_step"] = result["tres_usage_in_ave"].map(_parse_cpu_cell)
+
+    # GPU
+    result["gpu_util"] = result["tres_usage_in_ave"].map(_parse_gpu_cell)
 
     # Now merge all steps of a job
 
@@ -87,7 +101,7 @@ def enrich_with_resources_columns(df: pd.DataFrame) -> pd.DataFrame:
     # Summaries
     result["over_provision_memory"] = result["requested_bytes"] - result["used_bytes"]
     result["cpu_efficiency"] = (
-        result["cpu_time_used_per_step"] / result["duration"] / result["cpus_req"]
+        result["cpu_time_second"] / result["duration"] / result["cpus_req"]
     )
     return result
 
@@ -123,6 +137,9 @@ def filter_underused_cpu_jobs(df: pd.DataFrame) -> pd.DataFrame:
 
     result = result[result["duration"] > MIN_DURATION_SECONDS]
     result = result[result["cpu_efficiency"] < CPU_EFFICENCY_THRESHOLD]
+
+    # Exclude jobs that have a GPU
+    result = result[result["gpu_util"].isna()]
 
     return result.sort_values("cpu_efficiency", ascending=False).reset_index(drop=True)
 
