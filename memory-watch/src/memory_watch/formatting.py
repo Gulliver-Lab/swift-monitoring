@@ -91,6 +91,7 @@ def format_jobs_table_for_cpu(df: pd.DataFrame) -> str:
         "job_name",
         "N_CPU",
         "cpu_efficiency",
+        "N_similar_jobs",
     ]
     return output[columns].to_string(index=False)
 
@@ -114,5 +115,6 @@ def format_jobs_table_for_gpu(df: pd.DataFrame) -> str:
         "duration",
         "job_name",
         "GPU Utilization",
+        "N_similar_jobs",
     ]
     return output[columns].to_string(index=False)
