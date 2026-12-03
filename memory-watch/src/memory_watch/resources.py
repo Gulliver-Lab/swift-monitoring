@@ -47,12 +47,26 @@ def _parse_memory_cell(value: object) -> int | None:
     return None
 
 
+def _parse_cpu_cell(value: object) -> float | None:
+    if value is None or value is pd.NA:
+        return None
+
+    text = str(value)
+    value = _get_value("1", text)
+    if value:
+        return int(value) / 1000  # ms -> s
+    return None
+
+
 def enrich_with_resources_columns(df: pd.DataFrame) -> pd.DataFrame:
     result = df.copy()
 
     # MEMORY
     result["requested_bytes"] = result["mem_req"] * 1024**2
     result["used_bytes_per_step"] = result["tres_usage_in_max"].map(_parse_memory_cell)
+
+    # CPU
+    result["cpu_time_used_per_step"] = result["tres_usage_in_ave"].map(_parse_cpu_cell)
 
     # Now merge all steps of a job
 
@@ -64,11 +78,16 @@ def enrich_with_resources_columns(df: pd.DataFrame) -> pd.DataFrame:
 
     result = result.merge(
         result.groupby("id_job", as_index=False).agg(
-            used_bytes=("used_bytes_per_step", "max")
+            used_bytes=("used_bytes_per_step", "max"),
+            cpu_time_second=("cpu_time_used_per_step", "sum"),
         )
     )
 
+    # Summaries
     result["over_provision_memory"] = result["requested_bytes"] - result["used_bytes"]
+    result["cpu_efficiency"] = (
+        result["cpu_time_used_per_step"] / result["duration"] / result["cpus_req"]
+    )
     return result
 
 
