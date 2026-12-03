@@ -5,10 +5,14 @@ from datetime import datetime, time, timedelta
 from typing import Sequence
 
 from memory_watch.db import load_jobs_for_period
-from memory_watch.formatting import format_jobs_table
+from memory_watch.formatting import (
+    format_jobs_table_for_cpu,
+    format_jobs_table_for_memory,
+)
 from memory_watch.notification import send_notification_to_slack
 from memory_watch.resources import (
     enrich_with_resources_columns,
+    filter_underused_cpu_jobs,
     filter_underused_memory_jobs,
     remove_duplicates,
 )
@@ -50,18 +54,30 @@ def main(argv: Sequence[str] | None = None) -> None:
     jobs = load_jobs_for_period(start, end)
     print(f"found {len(jobs)} jobs")
     jobs = enrich_with_resources_columns(jobs)
+    jobs = remove_duplicates(jobs)
 
     # MEMORY
     memory_jobs = filter_underused_memory_jobs(jobs)
-    memory_jobs = remove_duplicates(memory_jobs)
-
     if memory_jobs.empty:
         return
 
-    formatted_memory_result = format_jobs_table(memory_jobs)
+    formatted_memory_result = format_jobs_table_for_memory(memory_jobs)
     if args.slack_url:
         send_notification_to_slack(
             formatted_memory_result, start.strftime("%Y-%m-%d"), args.slack_url
         )
     else:
         print(formatted_memory_result)
+
+    # CPU
+    cpu_jobs = filter_underused_cpu_jobs(jobs)
+    if cpu_jobs.empty:
+        return
+
+    formatted_cpu_result = format_jobs_table_for_cpu(cpu_jobs)
+    if args.slack_url:
+        send_notification_to_slack(
+            formatted_cpu_result, start.strftime("%Y-%m-%d"), args.slack_url
+        )
+    else:
+        print(formatted_cpu_result)

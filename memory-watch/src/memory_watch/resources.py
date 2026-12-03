@@ -9,6 +9,7 @@ MIN_OVER_PROVISION_BYTES_PER_CPU = 1 * 1024**3  # 1G
 MEM_PER_CPU_THRESHOLD = 2 * 1024**3  # Don't care if person asked for less than 2GB/CPU
 USAGE_RATIO_THRESHOLD = 0.75
 MIN_DURATION_SECONDS = 600
+CPU_EFFICENCY_THRESHOLD = 0.7
 
 # Tres strings are like "1=29,2=5873664,3=0,6=273814,7=0,8=0"
 # Meanings: (from sacctmgr show tres format=type,name%20,id)
@@ -114,6 +115,16 @@ def filter_underused_memory_jobs(df: pd.DataFrame) -> pd.DataFrame:
 
     result = result.assign(usage_ratio=result["used_bytes"] / result["requested_bytes"])
     return result.sort_values("usage_ratio", ascending=True).reset_index(drop=True)
+
+
+def filter_underused_cpu_jobs(df: pd.DataFrame) -> pd.DataFrame:
+    result = df.copy()
+    result = result.dropna(subset=["cpus_req", "cpu_efficiency"])
+
+    result = result[result["duration"] > MIN_DURATION_SECONDS]
+    result = result[result["cpu_efficiency"] < CPU_EFFICENCY_THRESHOLD]
+
+    return result.sort_values("cpu_efficiency", ascending=False).reset_index(drop=True)
 
 
 def remove_duplicates(df: pd.DataFrame) -> pd.DataFrame:

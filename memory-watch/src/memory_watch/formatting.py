@@ -41,7 +41,7 @@ def _to_datetime(series: pd.Series) -> pd.Series:
     return pd.to_datetime(series, errors="coerce")
 
 
-def format_jobs_table(df: pd.DataFrame) -> str:
+def format_jobs_table_for_memory(df: pd.DataFrame) -> str:
     if df.empty:
         return ""
 
@@ -67,5 +67,29 @@ def format_jobs_table(df: pd.DataFrame) -> str:
         "used_memory",
         "N_CPU",
         "N_similar_jobs",
+    ]
+    return output[columns].to_string(index=False)
+
+
+def format_jobs_table_for_cpu(df: pd.DataFrame) -> str:
+    if df.empty:
+        return ""
+
+    output = df.sort_values(by="cpu_efficiency").reset_index(drop=True)
+    output = output.rename(
+        columns={
+            "cpus_req": "N_CPU",
+            "count": "N_similar_jobs",
+        }
+    )
+    output["duration"] = output["duration"].map(format_duration)
+    output["cpu_efficiency"] = output["cpu_efficiency"].map(lambda x: f"{x * 100:.2f}%")
+
+    columns = [
+        "user",
+        "duration",
+        "job_name",
+        "N_CPU",
+        "cpu_efficiency",
     ]
     return output[columns].to_string(index=False)
