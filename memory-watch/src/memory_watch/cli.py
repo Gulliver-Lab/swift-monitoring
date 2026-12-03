@@ -58,14 +58,14 @@ def main(argv: Sequence[str] | None = None) -> None:
     jobs = enrich_with_resources_columns(jobs)
     jobs = remove_duplicates(jobs)
 
+    date = start.strftime("%Y-%m-%d")
     # MEMORY
     memory_jobs = filter_underused_memory_jobs(jobs)
     if not memory_jobs.empty:
         formatted_memory_result = format_jobs_table_for_memory(memory_jobs)
         if args.slack_url:
-            send_notification_to_slack(
-                formatted_memory_result, start.strftime("%Y-%m-%d"), args.slack_url
-            )
+            title = f"*Over-requested RAM - {date}*"
+            send_notification_to_slack(title, formatted_memory_result, args.slack_url)
         else:
             print("Memory under usage:")
             print(formatted_memory_result)
@@ -76,9 +76,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     if not cpu_jobs.empty:
         formatted_cpu_result = format_jobs_table_for_cpu(cpu_jobs)
         if args.slack_url:
-            send_notification_to_slack(
-                formatted_cpu_result, start.strftime("%Y-%m-%d"), args.slack_url
-            )
+            title = f"*CPU under utilization - {date}*"
+            send_notification_to_slack(title, formatted_cpu_result, args.slack_url)
         else:
             print("CPU under usage:")
             print(formatted_cpu_result)
@@ -89,9 +88,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     if not gpu_jobs.empty:
         formatted_gpu_result = format_jobs_table_for_gpu(gpu_jobs)
         if args.slack_url:
-            send_notification_to_slack(
-                formatted_gpu_result, start.strftime("%Y-%m-%d"), args.slack_url
-            )
+            title = f"*GPU under utilization - {date}*"
+            send_notification_to_slack(title, formatted_gpu_result, args.slack_url)
         else:
             print("GPU under usage:")
             print(formatted_gpu_result)
