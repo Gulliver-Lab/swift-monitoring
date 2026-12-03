@@ -45,7 +45,7 @@ def format_jobs_table(df: pd.DataFrame) -> str:
     if df.empty:
         return ""
 
-    output = df.sort_values(by="over_provision").reset_index(drop=True)
+    output = df.sort_values(by="over_provision_memory").reset_index(drop=True)
 
     output = output.rename(
         columns={

@@ -23,7 +23,7 @@ def enrich_with_memory_columns(df: pd.DataFrame) -> pd.DataFrame:
 
     result["requested_bytes"] = result["mem_req"] * 1024**2
     result["used_bytes"] = result["tres_usage_in_max"].map(_parse_memory_cell)
-    result["over_provision"] = result["requested_bytes"] - result["used_bytes"]
+    result["over_provision_memory"] = result["requested_bytes"] - result["used_bytes"]
     return result
 
 
@@ -34,11 +34,13 @@ def filter_underused_jobs(df: pd.DataFrame) -> pd.DataFrame:
     result["requested_bytes_per_cpu"] = result["requested_bytes"] / result["cpus_req"]
     result = result[result["requested_bytes_per_cpu"] >= MEM_PER_CPU_THRESHOLD]
 
-    result["over_provision_per_cpu"] = result["over_provision"] / result["cpus_req"]
+    result["over_provision_per_cpu"] = (
+        result["over_provision_memory"] / result["cpus_req"]
+    )
     result = result[
         result["over_provision_per_cpu"] >= MIN_OVER_PROVISION_BYTES_PER_CPU
     ]
-    result = result[result["over_provision"] >= MIN_OVER_PROVISION_BYTES]
+    result = result[result["over_provision_memory"] >= MIN_OVER_PROVISION_BYTES]
 
     result = result[
         result["used_bytes"] <= USAGE_RATIO_THRESHOLD * result["requested_bytes"]
