@@ -59,6 +59,8 @@ def main(argv: Sequence[str] | None = None) -> None:
     formatted_result = format_jobs_table(jobs)
     print("URL:", args.slack_url)
     if args.slack_url:
-        send_notification_to_slack(formatted_result)
+        send_notification_to_slack(
+            formatted_result, start.strftime("%Y-%m-%d"), args.slack_url
+        )
     else:
         print(formatted_result)
