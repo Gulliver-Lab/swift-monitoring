@@ -18,16 +18,17 @@ def _parse_memory_cell(value: object) -> int | None:
     return int(text.split(",")[1].split("=")[1])
 
 
-def enrich_with_memory_columns(df: pd.DataFrame) -> pd.DataFrame:
+def enrich_with_resources_columns(df: pd.DataFrame) -> pd.DataFrame:
     result = df.copy()
 
+    # MEMORY
     result["requested_bytes"] = result["mem_req"] * 1024**2
     result["used_bytes"] = result["tres_usage_in_max"].map(_parse_memory_cell)
     result["over_provision_memory"] = result["requested_bytes"] - result["used_bytes"]
     return result
 
 
-def filter_underused_jobs(df: pd.DataFrame) -> pd.DataFrame:
+def filter_underused_memory_jobs(df: pd.DataFrame) -> pd.DataFrame:
     result = df.copy()
     result = result.dropna(subset=["requested_bytes", "used_bytes"])
 

@@ -6,12 +6,12 @@ from typing import Sequence
 
 from memory_watch.db import load_jobs_for_period
 from memory_watch.formatting import format_jobs_table
-from memory_watch.memory import (
-    enrich_with_memory_columns,
-    filter_underused_jobs,
+from memory_watch.notification import send_notification_to_slack
+from memory_watch.resources import (
+    enrich_with_resources_columns,
+    filter_underused_memory_jobs,
     remove_duplicates,
 )
-from memory_watch.notification import send_notification_to_slack
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -49,18 +49,19 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     jobs = load_jobs_for_period(start, end)
     print(f"found {len(jobs)} jobs")
-    jobs = enrich_with_memory_columns(jobs)
-    jobs = filter_underused_jobs(jobs)
-    jobs = remove_duplicates(jobs)
+    jobs = enrich_with_resources_columns(jobs)
 
-    if jobs.empty:
+    # MEMORY
+    memory_jobs = filter_underused_memory_jobs(jobs)
+    memory_jobs = remove_duplicates(memory_jobs)
+
+    if memory_jobs.empty:
         return
 
-    formatted_result = format_jobs_table(jobs)
-    print("URL:", args.slack_url)
+    formatted_memory_result = format_jobs_table(memory_jobs)
     if args.slack_url:
         send_notification_to_slack(
-            formatted_result, start.strftime("%Y-%m-%d"), args.slack_url
+            formatted_memory_result, start.strftime("%Y-%m-%d"), args.slack_url
         )
     else:
-        print(formatted_result)
+        print(formatted_memory_result)
