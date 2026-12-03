@@ -25,14 +25,12 @@ def load_jobs_for_period(start: datetime, end: datetime) -> pd.DataFrame:
             j.tres_req,
             j.cpus_req,
             s.tres_usage_in_max,
-            s.tres_usage_in_max_nodeid,
-            s.tres_usage_in_max_taskid
+            s.tres_usage_in_ave
         FROM default_job_table AS j
         INNER JOIN default_assoc_table AS a
             ON j.id_assoc = a.id_assoc
         INNER JOIN default_step_table AS s
             ON j.job_db_inx = s.job_db_inx
-           AND s.id_step = -5
         WHERE j.time_end > {start.timestamp()}
           AND j.time_end <= {end.timestamp()}
         """
