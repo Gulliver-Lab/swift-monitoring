@@ -7,12 +7,14 @@ from typing import Sequence
 from memory_watch.db import load_jobs_for_period
 from memory_watch.formatting import (
     format_jobs_table_for_cpu,
+    format_jobs_table_for_gpu,
     format_jobs_table_for_memory,
 )
 from memory_watch.notification import send_notification_to_slack
 from memory_watch.resources import (
     enrich_with_resources_columns,
     filter_underused_cpu_jobs,
+    filter_underused_gpu_jobs,
     filter_underused_memory_jobs,
     remove_duplicates,
 )
@@ -58,26 +60,39 @@ def main(argv: Sequence[str] | None = None) -> None:
 
     # MEMORY
     memory_jobs = filter_underused_memory_jobs(jobs)
-    if memory_jobs.empty:
-        return
-
-    formatted_memory_result = format_jobs_table_for_memory(memory_jobs)
-    if args.slack_url:
-        send_notification_to_slack(
-            formatted_memory_result, start.strftime("%Y-%m-%d"), args.slack_url
-        )
-    else:
-        print(formatted_memory_result)
+    if not memory_jobs.empty:
+        formatted_memory_result = format_jobs_table_for_memory(memory_jobs)
+        if args.slack_url:
+            send_notification_to_slack(
+                formatted_memory_result, start.strftime("%Y-%m-%d"), args.slack_url
+            )
+        else:
+            print("Memory under usage:")
+            print(formatted_memory_result)
+            print()
 
     # CPU
     cpu_jobs = filter_underused_cpu_jobs(jobs)
-    if cpu_jobs.empty:
-        return
+    if not cpu_jobs.empty:
+        formatted_cpu_result = format_jobs_table_for_cpu(cpu_jobs)
+        if args.slack_url:
+            send_notification_to_slack(
+                formatted_cpu_result, start.strftime("%Y-%m-%d"), args.slack_url
+            )
+        else:
+            print("CPU under usage:")
+            print(formatted_cpu_result)
+            print()
 
-    formatted_cpu_result = format_jobs_table_for_cpu(cpu_jobs)
-    if args.slack_url:
-        send_notification_to_slack(
-            formatted_cpu_result, start.strftime("%Y-%m-%d"), args.slack_url
-        )
-    else:
-        print(formatted_cpu_result)
+    # GPU
+    gpu_jobs = filter_underused_gpu_jobs(jobs)
+    if not gpu_jobs.empty:
+        formatted_gpu_result = format_jobs_table_for_gpu(gpu_jobs)
+        if args.slack_url:
+            send_notification_to_slack(
+                formatted_gpu_result, start.strftime("%Y-%m-%d"), args.slack_url
+            )
+        else:
+            print("GPU under usage:")
+            print(formatted_gpu_result)
+            print()

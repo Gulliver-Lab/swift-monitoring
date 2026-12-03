@@ -10,6 +10,7 @@ MEM_PER_CPU_THRESHOLD = 2 * 1024**3  # Don't care if person asked for less than 
 USAGE_RATIO_THRESHOLD = 0.75
 MIN_DURATION_SECONDS = 600
 CPU_EFFICENCY_THRESHOLD = 0.7
+GPU_UTILIZATION_THRESHOLD = 80
 
 # Tres strings are like "1=29,2=5873664,3=0,6=273814,7=0,8=0"
 # Meanings: (from sacctmgr show tres format=type,name%20,id)
@@ -142,6 +143,18 @@ def filter_underused_cpu_jobs(df: pd.DataFrame) -> pd.DataFrame:
     result = result[result["gpu_util"].isna()]
 
     return result.sort_values("cpu_efficiency", ascending=False).reset_index(drop=True)
+
+
+def filter_underused_gpu_jobs(df: pd.DataFrame) -> pd.DataFrame:
+    result = df.copy()
+    result.dropna(subset=["gpu_util"])
+    if result.empty:
+        return result
+    return (
+        result[result["gpu_util"] < GPU_UTILIZATION_THRESHOLD]
+        .sort_values(by="gpu_util")
+        .reset_index(drop=True)
+    )
 
 
 def remove_duplicates(df: pd.DataFrame) -> pd.DataFrame:

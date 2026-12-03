@@ -93,3 +93,26 @@ def format_jobs_table_for_cpu(df: pd.DataFrame) -> str:
         "cpu_efficiency",
     ]
     return output[columns].to_string(index=False)
+
+
+def format_jobs_table_for_gpu(df: pd.DataFrame) -> str:
+    if df.empty:
+        return ""
+
+    output = df.sort_values(by="gpu_util").reset_index(drop=True)
+    output = output.rename(
+        columns={
+            "gpu_util": "GPU Utilization",
+            "count": "N_similar_jobs",
+        }
+    )
+    output["duration"] = output["duration"].map(format_duration)
+    output["GPU Utilization"] = output["GPU Utilization"].map(lambda x: f"{x:.2f}%")
+
+    columns = [
+        "user",
+        "duration",
+        "job_name",
+        "GPU Utilization",
+    ]
+    return output[columns].to_string(index=False)
