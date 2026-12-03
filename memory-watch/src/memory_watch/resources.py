@@ -1,5 +1,7 @@
 from __future__ import annotations
 
+import re
+
 import pandas as pd
 
 MIN_OVER_PROVISION_BYTES = 1 * 1024**3  # 1G
@@ -8,14 +10,41 @@ MEM_PER_CPU_THRESHOLD = 2 * 1024**3  # Don't care if person asked for less than 
 USAGE_RATIO_THRESHOLD = 0.75
 MIN_DURATION_SECONDS = 600
 
+# Tres strings are like "1=29,2=5873664,3=0,6=273814,7=0,8=0"
+# Meanings: (from sacctmgr show tres format=type,name%20,id)
+#    Type                 Name     ID
+# -------- -------------------- ------
+#     cpu                           1
+#     mem                           2
+#  energy                           3
+#    node                           4
+# billing                           5
+#      fs                 disk      6
+#    vmem                           7
+#   pages                           8
+#    gres                  gpu   1001
+#    gres               gpumem   1002
+#    gres              gpuutil   1003
+#    gres      gpu:nividia_l4s   1004
+#    gres        gpu:nvidia_l4   1005
+#    gres     gpu:nividia_l40s   1006
+#    gres      gpu:nvidia_l40s   1007
+
+
+def _get_value(key: str, text: str) -> str | None:
+    m = re.search(rf"(?:^|,){re.escape(key)}=([^,]+)", text)
+    return m.group(1) if m else None
+
 
 def _parse_memory_cell(value: object) -> int | None:
     if value is None or value is pd.NA:
         return None
+
     text = str(value)
-    if text == "":
-        return None
-    return int(text.split(",")[1].split("=")[1])
+    value = _get_value("2", text)
+    if value:
+        return int(value)
+    return None
 
 
 def enrich_with_resources_columns(df: pd.DataFrame) -> pd.DataFrame:
@@ -23,7 +52,22 @@ def enrich_with_resources_columns(df: pd.DataFrame) -> pd.DataFrame:
 
     # MEMORY
     result["requested_bytes"] = result["mem_req"] * 1024**2
-    result["used_bytes"] = result["tres_usage_in_max"].map(_parse_memory_cell)
+    result["used_bytes_per_step"] = result["tres_usage_in_max"].map(_parse_memory_cell)
+
+    # Now merge all steps of a job
+
+    # Sanity check
+    columns_that_should_be_unique = ["user", "job_name", "mem_req", "duration"]
+    bad = df.groupby("id_job")[columns_that_should_be_unique].nunique()
+    if any((bad > 1).any()):
+        raise ValueError("Uniqueness issue")
+
+    result = result.merge(
+        result.groupby("id_job", as_index=False).agg(
+            used_bytes=("used_bytes_per_step", "max")
+        )
+    )
+
     result["over_provision_memory"] = result["requested_bytes"] - result["used_bytes"]
     return result
 
