@@ -194,22 +194,12 @@ fn format_bytes(bytes: u64) -> String {
     format!("{value:.1} {}", UNITS[unit])
 }
 
-fn format_duration(seconds: u64) -> String {
-    format!(
-        "{}:{:02}:{:02}:{:02}",
-        seconds / 86_400,
-        (seconds / 3600) % 24,
-        (seconds / 60) % 60,
-        seconds % 60
-    )
-}
-
 fn print_job_stats(jobs: &HashMap<String, Job>) {
     println!(
-        "{:<16} {:<24} {:>12} {:>12} {:>9} {:>6} {:>12} {:>12} {:>10}",
-        "JOB", "NAME", "RAM USED", "RAM ALLOC", "RAM %", "CPUS", "CPU USED", "CPU REQ", "CPU %"
+        "{:<16} {:<20} {:<14} {:>12} {:>12} {:>9} {:>6} {:>10} {:>10}",
+        "JOB", "NAME", "STATUS", "RAM USED", "RAM ALLOC", "RAM %", "CPUS", "CPU %", "GPU %"
     );
-    println!("{}", "-".repeat(126));
+    println!("{}", "-".repeat(123));
 
     let mut job_ids: Vec<&String> = jobs.keys().collect();
     job_ids.sort();
@@ -229,17 +219,20 @@ fn print_job_stats(jobs: &HashMap<String, Job>) {
         } else {
             100.0 * job.used_cpu_time_second as f64 / cpu_requested as f64
         };
+        let gpu_utilisation = job
+            .gpu_utilisation
+            .map_or_else(String::new, |value| format!("{value:.1}%"));
         println!(
-            "{:<16} {:<24} {:>12} {:>12} {:>8.1}% {:>6} {:>12} {:>12} {:>9.1}%",
+            "{:<16} {:<20} {:<14} {:>12} {:>12} {:>8.1}% {:>6} {:>9.1}% {:>10}",
             job_id,
-            format!("{} ({})", job.name, job.state),
+            job.name,
+            job.state,
             format_bytes(job.used_ram_byte),
             format_bytes(job.allocated_ram_byte),
             ram_efficiency,
             job.number_cpu_allocated,
-            format_duration(job.used_cpu_time_second),
-            format_duration(cpu_requested),
             cpu_efficiency,
+            gpu_utilisation,
         );
     }
 }
