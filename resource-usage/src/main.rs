@@ -64,8 +64,109 @@ fn get_job_ids(username: Option<&str>, number_of_records_to_keep: usize) -> Vec<
     ids
 }
 
+fn parse_duration(value: &str) -> u64 {
+    let value = value.trim();
+    if value.is_empty() || value == "Unknown" || value == "UNLIMITED" {
+        return 0;
+    }
+
+    let (days, time) = value.split_once('-').map_or((0, value), |(days, time)| {
+        (days.parse::<u64>().unwrap_or(0), time)
+    });
+    let parts: Vec<u64> = time
+        .split(':')
+        .map(|part| part.parse::<u64>().unwrap_or(0))
+        .collect();
+    let seconds = match parts.as_slice() {
+        [hours, minutes, seconds] => hours * 3600 + minutes * 60 + seconds,
+        [minutes, seconds] => minutes * 60 + seconds,
+        [seconds] => *seconds,
+        _ => 0,
+    };
+    days * 86_400 + seconds
+}
+
+fn parse_memory(value: &str) -> u64 {
+    let value = value.trim().trim_end_matches(['c', 'n']);
+    let (number, unit) = value.split_at(
+        value
+            .find(|character: char| !character.is_ascii_digit() && character != '.')
+            .unwrap_or(value.len()),
+    );
+    let number = number.parse::<f64>().unwrap_or(0.0);
+    let multiplier = match unit.to_ascii_uppercase().as_str() {
+        "K" => 1024.0,
+        "M" => 1024.0 * 1024.0,
+        "G" => 1024.0 * 1024.0 * 1024.0,
+        "T" => 1024.0 * 1024.0 * 1024.0 * 1024.0,
+        _ => 1.0,
+    };
+    (number * multiplier) as u64
+}
+
+fn tres_value<'a>(tres: &'a str, name: &str) -> Option<&'a str> {
+    tres.split(',').find_map(|value| {
+        let (key, value) = value.split_once('=')?;
+        (key == name).then_some(value)
+    })
+}
+
+fn parse_sacct_output(output: &str) -> HashMap<String, Job> {
+    let mut jobs = HashMap::<String, Job>::new();
+
+    for line in output.lines() {
+        let columns: Vec<&str> = line.split('|').collect();
+        if columns.len() != 9 {
+            continue;
+        }
+
+        let job_id = columns[0];
+        let root_id = job_id.split('.').next().unwrap_or(job_id).to_string();
+        let is_step = job_id.contains('.');
+
+        if !is_step {
+            jobs.insert(
+                root_id,
+                Job {
+                    name: columns[1].to_string(),
+                    state: columns[8].to_string(),
+                    allocated_time_second: parse_duration(columns[2]),
+                    elapsed_time_second: parse_duration(columns[3]),
+                    used_cpu_time_second: 0,
+                    number_cpu_allocated: columns[5].parse().unwrap_or(0),
+                    allocated_ram_byte: parse_memory(columns[4]),
+                    used_ram_byte: 0,
+                    gpu_utilisation: tres_value(columns[7], "gres/gpuutil")
+                        .and_then(|value| value.parse().ok()),
+                },
+            );
+            continue;
+        }
+
+        let Some(job) = jobs.get_mut(&root_id) else {
+            continue;
+        };
+        let number_of_tasks = columns[6].parse::<u64>().unwrap_or(1).max(1);
+        if let Some(cpu) = tres_value(columns[7], "cpu") {
+            job.used_cpu_time_second = job
+                .used_cpu_time_second
+                .saturating_add(parse_duration(cpu).saturating_mul(number_of_tasks));
+        }
+        if let Some(memory) = tres_value(columns[7], "mem") {
+            job.used_ram_byte = job.used_ram_byte.max(parse_memory(memory));
+        }
+        if let Some(gpu_utilisation) =
+            tres_value(columns[7], "gres/gpuutil").and_then(|value| value.parse::<f64>().ok())
+        {
+            job.gpu_utilisation = Some(job.gpu_utilisation.unwrap_or(0.0).max(gpu_utilisation));
+        }
+    }
+
+    jobs
+}
+
 fn get_job_stats(job_ids: Vec<String>) -> HashMap<String, Job> {
-    let mut sacct_args = vec![
+    let sacct_args = vec![
         "-j".to_string(),
         job_ids.join(","),
         "-P".to_string(),
@@ -76,15 +177,94 @@ fn get_job_stats(job_ids: Vec<String>) -> HashMap<String, Job> {
     let sacct_process = Command::new("sacct")
         .args(sacct_args)
         .output()
-        .expect("Failed to run sinfo");
+        .expect("Failed to run sacct");
     let output = String::from_utf8(sacct_process.stdout).expect("Failed to decode sacct output");
 
-    let mut job_dict = HashMap::<String, Job>::new();
+    parse_sacct_output(&output)
+}
 
-    job_dict
+fn format_bytes(bytes: u64) -> String {
+    const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
+    let mut value = bytes as f64;
+    let mut unit = 0;
+    while value >= 1024.0 && unit < UNITS.len() - 1 {
+        value /= 1024.0;
+        unit += 1;
+    }
+    format!("{value:.1} {}", UNITS[unit])
+}
+
+fn format_duration(seconds: u64) -> String {
+    format!(
+        "{}:{:02}:{:02}:{:02}",
+        seconds / 86_400,
+        (seconds / 3600) % 24,
+        (seconds / 60) % 60,
+        seconds % 60
+    )
+}
+
+fn print_job_stats(jobs: &HashMap<String, Job>) {
+    println!(
+        "{:<16} {:<24} {:>12} {:>12} {:>9} {:>6} {:>12} {:>12} {:>10}",
+        "JOB", "NAME", "RAM USED", "RAM ALLOC", "RAM %", "CPUS", "CPU USED", "CPU REQ", "CPU %"
+    );
+    println!("{}", "-".repeat(126));
+
+    let mut job_ids: Vec<&String> = jobs.keys().collect();
+    job_ids.sort();
+    for job_id in job_ids {
+        let job = &jobs[job_id];
+        let cpu_requested = job
+            .allocated_time_second
+            .max(job.elapsed_time_second)
+            .saturating_mul(job.number_cpu_allocated);
+        let ram_efficiency = if job.allocated_ram_byte == 0 {
+            0.0
+        } else {
+            100.0 * job.used_ram_byte as f64 / job.allocated_ram_byte as f64
+        };
+        let cpu_efficiency = if cpu_requested == 0 {
+            0.0
+        } else {
+            100.0 * job.used_cpu_time_second as f64 / cpu_requested as f64
+        };
+        println!(
+            "{:<16} {:<24} {:>12} {:>12} {:>8.1}% {:>6} {:>12} {:>12} {:>9.1}%",
+            job_id,
+            format!("{} ({})", job.name, job.state),
+            format_bytes(job.used_ram_byte),
+            format_bytes(job.allocated_ram_byte),
+            ram_efficiency,
+            job.number_cpu_allocated,
+            format_duration(job.used_cpu_time_second),
+            format_duration(cpu_requested),
+            cpu_efficiency,
+        );
+    }
 }
 
 fn main() {
     let job_ids = get_job_ids(env::args().nth(1).as_deref(), 20);
     let job_dict = get_job_stats(job_ids);
+    print_job_stats(&job_dict);
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn combines_steps_and_accounts_for_tasks() {
+        let jobs = parse_sacct_output(concat!(
+            "42|job|01:00:00|00:10:00|2G|4|1||COMPLETED\n",
+            "42.batch|batch||| |4|1|cpu=00:01:00,mem=100M|COMPLETED\n",
+            "42.0|step||| |4|2|cpu=00:02:00,mem=512M|COMPLETED\n",
+            "42.1|step||| |4|2|cpu=00:01:00,mem=256M|COMPLETED\n",
+        ));
+        let job = &jobs["42"];
+        assert_eq!(job.used_cpu_time_second, 60 + 2 * 120 + 2 * 60);
+        assert_eq!(job.used_ram_byte, 512 * 1024 * 1024);
+        assert_eq!(job.allocated_ram_byte, 2 * 1024 * 1024 * 1024);
+    }
 }
