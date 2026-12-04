@@ -170,7 +170,7 @@ fn get_job_stats(job_ids: Vec<String>) -> HashMap<String, Job> {
         "-j".to_string(),
         job_ids.join(","),
         "-P".to_string(),
-        "-N".to_string(),
+        "-n".to_string(),
         "-o".to_string(),
         "JobID,JobName,Timelimit,Elapsed,ReqMem,AllocCPUS,NTasks,TRESUsageInAve,State".to_string(),
     ];
