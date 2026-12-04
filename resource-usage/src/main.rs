@@ -201,10 +201,10 @@ fn trim_to_width(value: &str, width: usize) -> String {
 
 fn print_job_stats(jobs: &HashMap<String, Job>) {
     println!(
-        "{:<12} {:<20} {:<14} {:>12} {:>12} {:>9} {:>6} {:>10} {:>10}",
-        "JOB", "NAME", "STATUS", "RAM USED", "RAM ALLOC", "RAM %", "CPUS", "CPU %", "GPU %"
+        "{:<12} {:<20} {:<11} {:>12} {:>12} {:>9} {:>6} {:>10} {:>10}",
+        "Job Id", "Name", "Status", "RAM Used", "RAM Allocated", "RAM %", "CPUs", "CPU %", "GPU %"
     );
-    println!("{}", "-".repeat(119));
+    println!("{}", "-".repeat(116));
 
     let mut job_ids: Vec<&String> = jobs.keys().collect();
     job_ids.sort();
@@ -228,9 +228,9 @@ fn print_job_stats(jobs: &HashMap<String, Job>) {
             .gpu_utilisation
             .map_or_else(String::new, |value| format!("{value:.1}%"));
         let name = trim_to_width(&job.name, 20);
-        let status = trim_to_width(&job.state, 14);
+        let status = trim_to_width(&job.state, 11);
         println!(
-            "{:<12} {:<20} {:<14} {:>12} {:>12} {:>8.1}% {:>6} {:>9.1}% {:>10}",
+            "{:<12} {:<20} {:<11} {:>12} {:>12} {:>8.1}% {:>6} {:>9.1}% {:>10}",
             job_id,
             name,
             status,
