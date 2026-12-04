@@ -9,6 +9,7 @@ struct Job {
     allocated_time_second: u64,
     elapsed_time_second: u64,
     used_cpu_time_second: u64,
+    number_cpu_allocated: u64,
     allocated_ram_byte: u64,
     used_ram_byte: u64,
     gpu_utilisation: Option<f64>,
