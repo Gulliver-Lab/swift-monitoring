@@ -1,13 +1,17 @@
+use std::env;
 use std::process::Command;
 use users::get_current_username;
 
-fn get_job_ids() -> Vec<String> {
-    let whoami = get_current_username().unwrap().into_string().unwrap();
+fn get_job_ids(username: Option<&str>) -> Vec<String> {
+    let user = match username {
+        Some(username) => username.to_string(),
+        None => get_current_username().unwrap().into_string().unwrap(),
+    };
 
     let sacct_process = Command::new("sacct")
         .args([
             "-u",
-            &whoami,
+            &user,
             "-X",
             "-n",
             "-P",
@@ -33,7 +37,7 @@ fn get_job_ids() -> Vec<String> {
 }
 
 fn main() {
-    let ids = get_job_ids();
+    let ids = get_job_ids(env::args().nth(1).as_deref());
     for id in ids {
         println!("{}", id);
     }
