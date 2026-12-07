@@ -241,19 +241,18 @@ fn print_job_stats(jobs: &HashMap<String, Job>) {
     job_ids.sort();
     for job_id in job_ids {
         let job = &jobs[job_id];
-        let cpu_requested = job
-            .allocated_time_second
-            .max(job.elapsed_time_second)
+        let cpu_capacity = job
+            .elapsed_time_second
             .saturating_mul(job.number_cpu_allocated);
         let ram_efficiency = if job.allocated_ram_byte == 0 {
             0.0
         } else {
             100.0 * job.used_ram_byte as f64 / job.allocated_ram_byte as f64
         };
-        let cpu_efficiency = if cpu_requested == 0 {
+        let cpu_efficiency = if cpu_capacity == 0 {
             0.0
         } else {
-            100.0 * job.used_cpu_time_second as f64 / cpu_requested as f64
+            100.0 * job.used_cpu_time_second as f64 / cpu_capacity as f64
         };
         let time_ratio = if job.allocated_time_second == 0 {
             0.0
