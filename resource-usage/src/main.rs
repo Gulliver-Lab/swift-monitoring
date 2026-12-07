@@ -200,13 +200,23 @@ fn trim_to_width(value: &str, width: usize) -> String {
 }
 
 fn format_duration(seconds: u64) -> String {
-    format!(
-        "{}:{:02}:{:02}:{:02}",
-        seconds / 86_400,
-        (seconds / 3600) % 24,
-        (seconds / 60) % 60,
-        seconds % 60
-    )
+    let units = [(86_400, "d"), (3_600, "h"), (60, "m"), (1, "s")];
+    let mut remaining = seconds;
+    let mut formatted = String::new();
+
+    for (unit_seconds, suffix) in units {
+        let value = remaining / unit_seconds;
+        if value > 0 {
+            formatted.push_str(&format!("{value}{suffix}"));
+            remaining %= unit_seconds;
+        }
+    }
+
+    if formatted.is_empty() {
+        "0s".to_string()
+    } else {
+        formatted
+    }
 }
 
 fn print_job_stats(jobs: &HashMap<String, Job>) {
@@ -295,5 +305,13 @@ mod tests {
         assert_eq!(job.used_cpu_time_second, 60 + 2 * 120 + 2 * 60);
         assert_eq!(job.used_ram_byte, 512 * 1024 * 1024);
         assert_eq!(job.allocated_ram_byte, 2 * 1024 * 1024 * 1024);
+    }
+
+    #[test]
+    fn formats_durations_compactly() {
+        assert_eq!(format_duration(4_200), "1h10m");
+        assert_eq!(format_duration(150), "2m30s");
+        assert_eq!(format_duration(129_912), "1d12h5m12s");
+        assert_eq!(format_duration(0), "0s");
     }
 }
