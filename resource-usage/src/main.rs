@@ -221,7 +221,7 @@ fn format_duration(seconds: u64) -> String {
 
 fn print_job_stats(jobs: &HashMap<String, Job>) {
     println!(
-        "{:<12} {:<20} {:<11} {:>10} {:>10} {:>7} {:>10} {:>10} {:>7} {:>6} {:>7} {:>8}",
+        "{:<12} {:<20} {:<11}| {:>10} {:>10} {:>7} | {:>10} {:>10} {:>7} | {:>6} {:>7} | {:>8}",
         "Job Id",
         "Name",
         "Status",
@@ -235,7 +235,7 @@ fn print_job_stats(jobs: &HashMap<String, Job>) {
         "CPU %",
         "GPU %"
     );
-    println!("{}", "-".repeat(131));
+    println!("{}", "-".repeat(137));
 
     let mut job_ids: Vec<&String> = jobs.keys().collect();
     job_ids.sort();
@@ -266,7 +266,7 @@ fn print_job_stats(jobs: &HashMap<String, Job>) {
         let name = trim_to_width(&job.name, 20);
         let status = trim_to_width(&job.state, 11);
         println!(
-            "{:<12} {:<20} {:<11} {:>10} {:>10} {:>6.1}% {:>10} {:>10} {:>6.1}% {:>6} {:>6.1}% {:>8}",
+            "{:<12} {:<20} {:<11}| {:>10} {:>10} {:>6.1}% | {:>10} {:>10} {:>6.1}% | {:>6} {:>6.1}% | {:>8}",
             job_id,
             name,
             status,
