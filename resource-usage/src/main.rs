@@ -199,12 +199,33 @@ fn trim_to_width(value: &str, width: usize) -> String {
     value.chars().take(width).collect()
 }
 
+fn format_duration(seconds: u64) -> String {
+    format!(
+        "{}:{:02}:{:02}:{:02}",
+        seconds / 86_400,
+        (seconds / 3600) % 24,
+        (seconds / 60) % 60,
+        seconds % 60
+    )
+}
+
 fn print_job_stats(jobs: &HashMap<String, Job>) {
     println!(
-        "{:<12} {:<20} {:<11} {:>12} {:>12} {:>9} {:>6} {:>10} {:>10}",
-        "Job Id", "Name", "Status", "RAM Used", "RAM Allocated", "RAM %", "CPUs", "CPU %", "GPU %"
+        "{:<12} {:<20} {:<11} {:>12} {:>12} {:>9} {:>9} {:>9} {:>9} {:>6} {:>10} {:>10}",
+        "Job Id",
+        "Name",
+        "Status",
+        "Requested",
+        "Elapsed",
+        "Time %",
+        "RAM Used",
+        "RAM Allocated",
+        "RAM %",
+        "CPUs",
+        "CPU %",
+        "GPU %"
     );
-    println!("{}", "-".repeat(116));
+    println!("{}", "-".repeat(140));
 
     let mut job_ids: Vec<&String> = jobs.keys().collect();
     job_ids.sort();
@@ -224,16 +245,24 @@ fn print_job_stats(jobs: &HashMap<String, Job>) {
         } else {
             100.0 * job.used_cpu_time_second as f64 / cpu_requested as f64
         };
+        let time_ratio = if job.allocated_time_second == 0 {
+            0.0
+        } else {
+            100.0 * job.elapsed_time_second as f64 / job.allocated_time_second as f64
+        };
         let gpu_utilisation = job
             .gpu_utilisation
             .map_or_else(String::new, |value| format!("{value:.1}%"));
         let name = trim_to_width(&job.name, 20);
         let status = trim_to_width(&job.state, 11);
         println!(
-            "{:<12} {:<20} {:<11} {:>12} {:>12} {:>8.1}% {:>6} {:>9.1}% {:>10}",
+            "{:<12} {:<20} {:<11} {:>12} {:>12} {:>8.1}% {:>9} {:>9} {:>8.1}% {:>6} {:>9.1}% {:>10}",
             job_id,
             name,
             status,
+            format_duration(job.allocated_time_second),
+            format_duration(job.elapsed_time_second),
+            time_ratio,
             format_bytes(job.used_ram_byte),
             format_bytes(job.allocated_ram_byte),
             ram_efficiency,
