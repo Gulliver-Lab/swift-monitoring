@@ -7,7 +7,7 @@ use users::get_current_username;
 #[command(about = "Display Slurm job resource usage")]
 struct Cli {
     /// User whose recent jobs should be queried.
-    #[arg(short = 'u', long)]
+    #[arg(short = 'u', long, hide = true)]
     user: Option<String>,
 
     /// Number of recent jobs to display.
