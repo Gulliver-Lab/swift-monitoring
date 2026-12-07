@@ -1,7 +1,23 @@
+use clap::Parser;
 use std::collections::HashMap;
-use std::env;
 use std::process::Command;
 use users::get_current_username;
+
+#[derive(Debug, Parser)]
+#[command(about = "Display Slurm job resource usage")]
+struct Cli {
+    /// User whose recent jobs should be queried.
+    #[arg(short = 'u', long)]
+    user: Option<String>,
+
+    /// Number of recent jobs to display.
+    #[arg(short = 'n', long = "number", default_value_t = 20)]
+    number_of_jobs: usize,
+
+    /// Display a specific job instead of querying recent jobs.
+    #[arg(short = 'j', long)]
+    job_id: Option<String>,
+}
 
 struct Job {
     name: String,
@@ -283,7 +299,11 @@ fn print_job_stats(jobs: &HashMap<String, Job>) {
 }
 
 fn main() {
-    let job_ids = get_job_ids(env::args().nth(1).as_deref(), 20);
+    let cli = Cli::parse();
+    let job_ids = cli.job_id.map_or_else(
+        || get_job_ids(cli.user.as_deref(), cli.number_of_jobs),
+        |job_id| vec![job_id],
+    );
     let job_dict = get_job_stats(job_ids);
     print_job_stats(&job_dict);
 }
