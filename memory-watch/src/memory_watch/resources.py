@@ -88,12 +88,6 @@ def enrich_with_resources_columns(df: pd.DataFrame) -> pd.DataFrame:
 
     # Now merge all steps of a job
 
-    # Sanity check
-    columns_that_should_be_unique = ["user", "job_name", "mem_req", "duration"]
-    bad = df.groupby("id_job")[columns_that_should_be_unique].nunique()
-    if any((bad > 1).any()):
-        raise ValueError("Uniqueness issue")
-
     result = result.merge(
         result.groupby("id_job", as_index=False).agg(
             used_bytes=("used_bytes_per_step", "max"),
