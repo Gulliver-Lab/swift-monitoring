@@ -166,8 +166,8 @@ fn call_and_parse_squeue(username: Option<&str>) -> HashMap<String, (u64, u64, b
         // mem is something like 1G or 250M
         let mut mem_string = line[40..60].trim().to_string();
         let memory_mb = match mem_string.pop().unwrap() {
-            'M' => mem_string.parse::<u64>().unwrap(),
-            'G' => mem_string.parse::<u64>().unwrap() * 1024,
+            'M' => mem_string.parse::<f64>().unwrap().ceil() as u64,
+            'G' => (mem_string.parse::<f64>().unwrap() * 1024.0).ceil() as u64,
             _ => 0,
         };
         // The GRES column is either "N/A" or "gres/gpu:...", so only test first char
